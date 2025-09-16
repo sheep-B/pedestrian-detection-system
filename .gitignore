@@ -1,0 +1,41 @@
+# Python 缓存文件
+__pycache__/
+*.py[cod]
+*$py.class
+
+# 输出和上传目录
+output/
+outputs/
+uploads/
+
+# 日志和临时文件
+*.log
+detection_log.txt
+test.txt
+train.txt
+trainval.txt
+val.txt
+
+# 模型文件
+*.pt
+*.pth
+*.weights
+yolov8n.pt
+
+# 环境变量和配置文件
+.env
+*.cfg
+config.ini
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# IDE文件
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ultralytics 库文件夹（通过pip安装）
+ultralytics/

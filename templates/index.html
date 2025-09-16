@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>行人检测系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#798DB7',
+                        secondary: '#7189A5',
+                        danger: '#567fb8',
+                        dark: '#1E293B',
+                        light: '#e0e8ea'
+                    },
+                    fontFamily: {
+                        inter: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .progress-bar {
+                transition: width 0.3s ease;
+            }
+            .result-card {
+                animation: fadeIn 0.5s ease-in-out;
+            }
+            @keyframes fadeIn {
+                from { opacity: 0; transform: translateY(10px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+            .detection-box {
+                position: absolute;
+                border: 2px solidrgb(128, 69, 229);
+                background-color: rgba(107, 22, 255, 0.2);
+                transition: all 0.2s ease;
+            }
+            .detection-label {
+                position: absolute;
+                top: -22px;
+                left: -2px;
+                background-color:rgb(154, 22, 255);
+                color: white;
+                font-size: 12px;
+                padding: 2px 6px;
+                border-radius: 4px 4px 0 0;
+            }
+        }
+    </style>
+</head>
+<body class="font-inter bg-gray-50 text-gray-800 min-h-screen flex flex-col">
+    <!-- 导航栏 -->
+    <nav class="bg-primary text-white shadow-md sticky top-0 z-50">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <i class="fa fa-video-camera text-2xl"></i>
+                <h1 class="text-xl font-bold">基于yolov8的行人检测系统</h1>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主内容 -->
+    <main class="flex-grow container mx-auto px-4 py-8">
+        <div class="text-center mb-10">
+            <h2 class="text-2xl font-bold text-dark mb-4">基于yolov8的行人检测系统</h2>
+            <p class="text-gray-600 max-w-2xl mx-auto">上传图片或视频，系统将自动检测行人数量</p>
+        </div>
+
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-12">
+            <!-- 图片检测 -->
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <h3 class="text-xl font-semibold mb-4">图片检测</h3>
+                
+                <div class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center mb-4" id="image-upload-area">
+                    <i class="fa fa-cloud-upload text-4xl text-gray-400 mb-4"></i>
+                    <p class="text-gray-500 mb-4">拖拽图片到此处或点击上传</p>
+                    <input type="file" id="image-upload" accept="image/*" class="hidden">
+                    <button id="select-image-btn" class="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+                        选择图片
+                    </button>
+                </div>
+                
+               
+                <div id="image-results" class="hidden">
+                    <h4 class="font-semibold mb-3">检测结果</h4>
+                    
+                    <!-- 进度条 -->
+                    <div class="mb-4">
+                        <div class="flex justify-between text-sm mb-1">
+                            <span>检测进度</span>
+                            <span id="image-progress-text">0%</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-2.5">
+                            <div id="image-progress-bar" class="bg-primary h-2.5 rounded-full progress-bar" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    
+                    
+                    <div class="relative overflow-hidden rounded-lg mb-3 bg-gray-100">
+                        <img id="image-preview" src="" alt="检测结果" class="w-full h-auto max-h-80 object-contain">
+                        <div id="detection-boxes" class="absolute inset-0"></div>
+                    </div>
+                    
+                    <div class="bg-gray-100 rounded-lg p-3 mb-3">
+                        <p class="text-sm"><span class="font-medium">检测到的行人数量:</span> <span id="image-person-count">0</span></p>
+                    </div>
+                    
+                    <button id="save-image-result" class="bg-primary text-white text-sm px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+                        <i class="fa fa-save mr-1"></i> 保存结果
+                    </button>
+                </div>
+            </div>
+
+            <!-- 视频检测 -->
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <h3 class="text-xl font-semibold mb-4">视频检测</h3>
+                
+                <div class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center mb-4" id="video-upload-area">
+                    <i class="fa fa-cloud-upload text-4xl text-gray-400 mb-4"></i>
+                    <p class="text-gray-500 mb-4">拖拽视频到此处或点击上传</p>
+                    <input type="file" id="video-upload" accept="video/*" class="hidden">
+                    <button id="select-video-btn" class="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+                        选择视频
+                    </button>
+                </div>
+                
+                
+                <div id="video-results" class="hidden">
+                    <h4 class="font-semibold mb-3">检测结果</h4>
+                    
+                    
+                    <div class="mb-4">
+                        <div class="flex justify-between text-sm mb-1">
+                            <span>正在检测，请耐心等待</span>
+                            <span id="video-progress-text">0%</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-2.5">
+                            <div id="video-progress-bar" class="bg-primary h-2.5 rounded-full progress-bar" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    
+                    
+                    <div class="relative overflow-hidden rounded-lg mb-3 bg-gray-100">
+                        <video id="video-preview" controls class="w-full h-auto max-h-80">
+                            您的浏览器不支持视频播放
+                        </video>
+                    </div>
+                    
+                    <div class="bg-gray-100 rounded-lg p-3 mb-3 space-y-1">
+                        <p class="text-sm"><span class="font-medium">总帧数:</span> <span id="video-total-frames">0</span></p>
+                        <p class="text-sm"><span class="font-medium">检测到的行人总数:</span> <span id="video-total-persons">0</span></p>
+                        <p class="text-sm"><span class="font-medium">平均每帧行人数量:</span> <span id="video-avg-persons">0</span></p>
+                        <p class="text-sm"><span class="font-medium">单帧最大行人数量:</span> <span id="video-max-persons">0</span></p>
+                    </div>
+                    
+
+                      
+
+                    <button id="save-video-result" class="bg-primary text-white text-sm px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+                        <i class="fa fa-save mr-1"></i> 保存结果
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        
+        <div class="mb-12">
+            <h3 class="text-xl font-semibold mb-6">检测历史</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6" id="history-container">
+               
+            </div>
+        </div>
+    </main>
+
+   
+    <footer class="bg-dark text-white py-6">
+        <div class="container mx-auto px-4 text-center">
+            <p>&copy; 2025-07 行人检测系统. </br>开发成员：杨娜娜、佐雨诗、郭洋、霍东升.</p>
+        </div>
+    </footer>
+
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            
+            const imageUploadArea = document.getElementById('image-upload-area');
+            const imageUpload = document.getElementById('image-upload');
+            const selectImageBtn = document.getElementById('select-image-btn');
+            const imageResults = document.getElementById('image-results');
+            const imageProgressBar = document.getElementById('image-progress-bar');
+            const imageProgressText = document.getElementById('image-progress-text');
+            const imagePreview = document.getElementById('image-preview');
+            const detectionBoxes = document.getElementById('detection-boxes');
+            const imagePersonCount = document.getElementById('image-person-count');
+            const saveImageResult = document.getElementById('save-image-result');
+            
+            const videoUploadArea = document.getElementById('video-upload-area');
+            const videoUpload = document.getElementById('video-upload');
+            const selectVideoBtn = document.getElementById('select-video-btn');
+            const videoResults = document.getElementById('video-results');
+            const videoProgressBar = document.getElementById('video-progress-bar');
+            const videoProgressText = document.getElementById('video-progress-text');
+            const videoPreview = document.getElementById('video-preview');
+            const videoTotalFrames = document.getElementById('video-total-frames');
+            const videoTotalPersons = document.getElementById('video-total-persons');
+            const videoAvgPersons = document.getElementById('video-avg-persons');
+            const videoMaxPersons = document.getElementById('video-max-persons');
+            const saveVideoResult = document.getElementById('save-video-result');
+            
+            const historyContainer = document.getElementById('history-container');
+            
+            // 状态变量
+            let activeRequest = null;
+            let detectionCount = 0;
+            
+            // 初始化拖放功能
+            setupDragDrop(imageUploadArea, handleImageUpload);
+            setupDragDrop(videoUploadArea, handleVideoUpload);
+            
+            // 按钮点击事件
+            selectImageBtn.addEventListener('click', () => imageUpload.click());
+            selectVideoBtn.addEventListener('click', () => videoUpload.click());
+            
+            // 文件选择事件
+            imageUpload.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    handleImageUpload(e.target.files[0]);
+                }
+            });
+            
+            videoUpload.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    handleVideoUpload(e.target.files[0]);
+                }
+            });
+            
+            // 保存结果按钮事件
+            saveImageResult.addEventListener('click', saveImageDetectionResult);
+            saveVideoResult.addEventListener('click', saveVideoDetectionResult);
+            
+            // 处理图片上传
+            function handleImageUpload(file) {
+                // 验证文件类型
+                if (!file.type.match('image.*')) {
+                    alert('请选择图片文件');
+                    return;
+                }
+                
+                // 显示结果区域
+                imageResults.classList.remove('hidden');
+                imageProgressBar.style.width = '0%';
+                imageProgressText.textContent = '0%';
+                imagePersonCount.textContent = '0';
+                detectionBoxes.innerHTML = '';
+                
+                // 显示上传的图片
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    imagePreview.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+                
+                // 准备表单数据
+                const formData = new FormData();
+                formData.append('image', file);
+                
+                // 发送请求
+                activeRequest = new XMLHttpRequest();
+                activeRequest.open('POST', '/detect/image', true);
+                
+                // 处理上传进度
+                activeRequest.upload.onprogress = function(e) {
+                    if (e.lengthComputable) {
+                        const percentComplete = (e.loaded / e.total) * 100;
+                        imageProgressBar.style.width = percentComplete + '%';
+                        imageProgressText.textContent = percentComplete.toFixed(0) + '%';
+                    }
+                };
+                
+                // 处理响应
+                activeRequest.onreadystatechange = function() {
+                    if (activeRequest.readyState === 4) {
+                        if (activeRequest.status === 200) {
+                            try {
+                                const data = JSON.parse(activeRequest.responseText);
+                                
+                                // 更新进度到100%
+                                imageProgressBar.style.width = '100%';
+                                imageProgressText.textContent = '100%';
+                                
+                                // 显示检测结果
+                                imagePreview.src = 'data:image/jpeg;base64,' + data.image_base64;
+                                imagePersonCount.textContent = data.person_count;
+                                
+                                // 如果有边界框信息，绘制它们
+                                if (data.boxes && data.boxes.length > 0) {
+                                    drawDetectionBoxes(data.boxes);
+                                }
+                            } catch (error) {
+                                console.error('解析响应失败:', error);
+                                alert('处理结果失败，请重试');
+                            }
+                        } else {
+                            alert('检测失败，状态码: ' + activeRequest.status);
+                        }
+                        activeRequest = null;
+                    }
+                };
+                
+                // 发送请求
+                activeRequest.send(formData);
+            }
+            
+            // 处理视频上传
+            function handleVideoUpload(file) {
+                // 验证文件类型
+                if (!file.type.match('video.*')) {
+                    alert('请选择视频文件');
+                    return;
+                }
+                
+                // 显示结果区域
+                videoResults.classList.remove('hidden');
+                videoProgressBar.style.width = '0%';
+                videoProgressText.textContent = '0%';
+                videoTotalFrames.textContent = '0';
+                videoTotalPersons.textContent = '0';
+                videoAvgPersons.textContent = '0';
+                videoMaxPersons.textContent = '0';
+                
+                // 准备表单数据
+                const formData = new FormData();
+                formData.append('video', file);
+                
+                // 发送请求
+                activeRequest = new XMLHttpRequest();
+                activeRequest.open('POST', '/detect/video', true);
+                
+                // 处理上传进度
+                activeRequest.upload.onprogress = function(e) {
+                    if (e.lengthComputable) {
+                        const percentComplete = (e.loaded / e.total) * 100;
+                        videoProgressBar.style.width = percentComplete + '%';
+                        videoProgressText.textContent = percentComplete.toFixed(0) + '%';
+                    }
+                };
+                
+                // 处理响应
+                activeRequest.onreadystatechange = function() {
+                    if (activeRequest.readyState === 4) {
+                        if (activeRequest.status === 200) {
+                            try {
+                                const data = JSON.parse(activeRequest.responseText);
+                                
+                                // 更新进度到100%
+                                videoProgressBar.style.width = '100%';
+                                videoProgressText.textContent = '100%';
+                                
+                                // 显示视频统计信息
+                                videoTotalFrames.textContent = data.total_frames;
+                                videoTotalPersons.textContent = data.total_persons_detected;
+                                videoAvgPersons.textContent = data.average_persons_per_frame.toFixed(2);
+                                videoMaxPersons.textContent = data.max_persons_in_single_frame;
+                                
+                                // 设置视频源
+                                videoPreview.src = data.video_url;
+                                
+                            } catch (error) {
+                                console.error('解析响应失败:', error);
+                                alert('处理结果失败，请重试');
+                            }
+                        } else {
+                            alert('检测失败，状态码: ' + activeRequest.status);
+                        }
+                        activeRequest = null;
+                    }
+                };
+                
+                // 发送请求
+                activeRequest.send(formData);
+            }
+            
+            // 绘制检测框
+            function drawDetectionBoxes(boxes) {
+                detectionBoxes.innerHTML = '';
+                
+                const imageElement = imagePreview;
+                
+                // 计算缩放比例
+                const scaleX = imageElement.offsetWidth / imageElement.naturalWidth;
+                const scaleY = imageElement.offsetHeight / imageElement.naturalHeight;
+                
+                boxes.forEach((box, index) => {
+                    const [x1, y1, x2, y2] = box;
+                    
+                    // 创建边界框元素
+                    const boxElement = document.createElement('div');
+                    boxElement.className = 'detection-box';
+                    
+                    // 应用缩放后的位置和尺寸
+                    boxElement.style.left = (x1 * scaleX) + 'px';
+                    boxElement.style.top = (y1 * scaleY) + 'px';
+                    boxElement.style.width = ((x2 - x1) * scaleX) + 'px';
+                    boxElement.style.height = ((y2 - y1) * scaleY) + 'px';
+                    
+                    // 添加标签
+                    const label = document.createElement('div');
+                    label.className = 'detection-label';
+                    label.textContent = `行人 ${index + 1}`;
+                    boxElement.appendChild(label);
+                    
+                    detectionBoxes.appendChild(boxElement);
+                });
+            }
+            
+            // 保存图片检测结果
+            function saveImageDetectionResult() {
+                detectionCount++;
+                
+                const resultCard = document.createElement('div');
+                resultCard.className = 'bg-white rounded-xl shadow-lg p-5 result-card';
+                resultCard.innerHTML = `
+                    <div class="flex justify-between items-start mb-4">
+                        <h4 class="font-semibold">图片检测 #${detectionCount}</h4>
+                        <span class="text-xs text-gray-500">${new Date().toLocaleString()}</span>
+                    </div>
+                    <div class="bg-gray-100 rounded-lg p-3 mb-3">
+                        <p class="text-sm"><span class="font-medium">行人数量:</span> ${imagePersonCount.textContent}</p>
+                    </div>
+                    <div class="relative overflow-hidden rounded-lg mb-3">
+                        <img src="${imagePreview.src}" alt="检测结果" class="w-full h-auto max-h-48 object-contain">
+                    </div>
+                    <button class="delete-result text-gray-400 hover:text-danger transition-colors text-sm">
+                        <i class="fa fa-trash mr-1"></i> 删除
+                    </button>
+                `;
+                
+                // 添加删除功能
+                resultCard.querySelector('.delete-result').addEventListener('click', function() {
+                    resultCard.classList.add('opacity-0');
+                    setTimeout(() => {
+                        historyContainer.removeChild(resultCard);
+                    }, 300);
+                });
+                
+                // 添加到历史记录
+                historyContainer.prepend(resultCard);
+                
+                // 隐藏结果区域
+                imageResults.classList.add('hidden');
+            }
+            
+            // 保存视频检测结果
+            function saveVideoDetectionResult() {
+                detectionCount++;
+                
+                const resultCard = document.createElement('div');
+                resultCard.className = 'bg-white rounded-xl shadow-lg p-5 result-card';
+                resultCard.innerHTML = `
+                    <div class="flex justify-between items-start mb-4">
+                        <h4 class="font-semibold">视频检测 #${detectionCount}</h4>
+                        <span class="text-xs text-gray-500">${new Date().toLocaleString()}</span>
+                    </div>
+                    <div class="bg-gray-100 rounded-lg p-3 mb-3 space-y-1">
+                        <p class="text-sm"><span class="font-medium">总帧数:</span> ${videoTotalFrames.textContent}</p>
+                        <p class="text-sm"><span class="font-medium">检测到的行人总数:</span> ${videoTotalPersons.textContent}</p>
+                        <p class="text-sm"><span class="font-medium">平均每帧行人数量:</span> ${videoAvgPersons.textContent}</p>
+                        <p class="text-sm"><span class="font-medium">单帧最大行人数量:</span> ${videoMaxPersons.textContent}</p>
+                    </div>
+                    <div class="flex justify-between">
+                        <a href="${videoPreview.src}" class="bg-primary text-white text-sm px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+                            <i class="fa fa-download mr-1"></i> 下载视频
+                        </a>
+                        <button class="delete-result text-gray-400 hover:text-danger transition-colors text-sm">
+                            <i class="fa fa-trash mr-1"></i> 删除
+                        </button>
+                    </div>
+                `;
+                
+                // 添加删除功能
+                resultCard.querySelector('.delete-result').addEventListener('click', function() {
+                    resultCard.classList.add('opacity-0');
+                    setTimeout(() => {
+                        historyContainer.removeChild(resultCard);
+                    }, 300);
+                });
+                
+                // 添加到历史记录
+                historyContainer.prepend(resultCard);
+                
+                // 隐藏结果区域
+                videoResults.classList.add('hidden');
+            }
+            
+            // 设置拖放功能
+            function setupDragDrop(area, handler) {
+                ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                    area.addEventListener(eventName, preventDefaults, false);
+                });
+                
+                function preventDefaults(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+                
+                ['dragenter', 'dragover'].forEach(eventName => {
+                    area.addEventListener(eventName, highlight, false);
+                });
+                
+                ['dragleave', 'drop'].forEach(eventName => {
+                    area.addEventListener(eventName, unhighlight, false);
+                });
+                
+                function highlight() {
+                    area.classList.add('border-primary');
+                    area.classList.add('bg-primary/5');
+                }
+                
+                function unhighlight() {
+                    area.classList.remove('border-primary');
+                    area.classList.remove('bg-primary/5');
+                }
+                
+                area.addEventListener('drop', function(e) {
+                    const dt = e.dataTransfer;
+                    const file = dt.files[0];
+                    if (file) handler(file);
+                }, false);
+            }
+
+        });
+    </script>
+</body>
+</html>
